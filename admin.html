@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CoreX Ai - Admin Dashboard</title>
+    <style>
+        :root {
+            --primary: #8b5cf6;
+            --bg: #000000;
+            --card-bg: #0a0a0a;
+            --border: #1a1a1a;
+            --text-main: #ffffff;
+            --text-gray: #888888;
+            --danger: #ef4444;
+            --success: #22c55e;
+        }
+
+        body {
+            margin: 0; padding: 0;
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            background-color: var(--bg);
+            color: var(--text-main);
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 250px; background: var(--card-bg);
+            border-left: 1px solid var(--border); padding: 20px;
+        }
+        .logo { color: var(--primary); font-size: 24px; font-weight: bold; margin-bottom: 40px; text-align: center; }
+        .nav-item {
+            padding: 12px 15px; margin-bottom: 10px; border-radius: 8px;
+            cursor: pointer; transition: 0.3s; color: var(--text-gray);
+        }
+        .nav-item:hover, .nav-item.active { background: #1a1a1a; color: var(--primary); }
+
+        /* Main Content */
+        .main { flex: 1; padding: 30px 40px; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
+        .header h1 { margin: 0; font-size: 28px; }
+
+        /* Stats Cards */
+        .stats { display: flex; gap: 20px; margin-bottom: 40px; }
+        .stat-card {
+            flex: 1; background: var(--card-bg); border: 1px solid var(--border);
+            padding: 20px; border-radius: 15px; display: flex; align-items: center; justify-content: space-between;
+        }
+        .stat-card div { display: flex; flex-direction: column; }
+        .stat-val { font-size: 28px; font-weight: bold; color: var(--primary); }
+        .stat-label { color: var(--text-gray); font-size: 14px; }
+
+        /* Table */
+        .table-container { background: var(--card-bg); border: 1px solid var(--border); border-radius: 15px; overflow: hidden; }
+        table { width: 100%; border-collapse: collapse; text-align: right; }
+        th, td { padding: 15px 20px; border-bottom: 1px solid var(--border); }
+        th { background: #111; color: var(--text-gray); font-size: 14px; }
+        tr:hover { background: #141414; }
+        
+        .badge { padding: 5px 10px; border-radius: 20px; font-size: 12px; font-weight: bold; }
+        .badge.active { background: rgba(34, 197, 94, 0.1); color: var(--success); }
+        .badge.banned { background: rgba(239, 68, 68, 0.1); color: var(--danger); }
+
+        .btn-action {
+            border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer;
+            font-size: 13px; font-weight: bold; color: white; transition: 0.3s; margin-left: 5px;
+        }
+        .btn-ban { background: var(--danger); }
+        .btn-ban:hover { background: #dc2626; }
+        .btn-unban { background: var(--success); }
+        .btn-delete { background: #333; }
+        .btn-delete:hover { background: #555; }
+
+        /* Security Warning */
+        .warning-box {
+            background: rgba(239, 68, 68, 0.1); border-right: 4px solid var(--danger);
+            padding: 15px; margin-bottom: 20px; border-radius: 8px; color: #ffb3b3; font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <div class="logo">CoreX Admin 🛡️</div>
+        <div class="nav-item active">👥 إدارة المستخدمين</div>
+        <div class="nav-item">📊 الإحصائيات</div>
+        <div class="nav-item">⚙️ الإعدادات</div>
+    </div>
+
+    <div class="main">
+        <div class="header">
+            <h1>لوحة التحكم</h1>
+        </div>
+
+        <div class="warning-box">
+            ⚠️ <strong>تنبيه أمني:</strong> في التطبيقات الحقيقية، لا يجب أبداً عرض كلمات المرور للمدير. هذا العرض لغرض التجربة والمحاكاة فقط.
+        </div>
+
+        <div class="stats">
+            <div class="stat-card">
+                <div><span class="stat-val" id="totalUsers">0</span><span class="stat-label">إجمالي المستخدمين</span></div>
+                <div style="font-size: 30px;">👥</div>
+            </div>
+            <div class="stat-card">
+                <div><span class="stat-val" id="activeUsers" style="color: var(--success);">0</span><span class="stat-label">نشط</span></div>
+                <div style="font-size: 30px;">✅</div>
+            </div>
+            <div class="stat-card">
+                <div><span class="stat-val" id="bannedUsers" style="color: var(--danger);">0</span><span class="stat-label">محظور</span></div>
+                <div style="font-size: 30px;">🚫</div>
+            </div>
+        </div>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>الاسم</th>
+                        <th>اسم المستخدم (اليوزر)</th>
+                        <th>رقم الهاتف</th>
+                        <th>كلمة السر</th>
+                        <th>الحالة</th>
+                        <th>الإجراءات</th>
+                    </tr>
+                </thead>
+                <tbody id="usersTableBody">
+                    </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        function loadUsers() {
+            const users = JSON.parse(localStorage.getItem('corex_users')) || {};
+            const tbody = document.getElementById('usersTableBody');
+            tbody.innerHTML = '';
+
+            let total = 0, active = 0, banned = 0;
+
+            for (const username in users) {
+                const user = users[username];
+                total++;
+                if (user.banned) banned++; else active++;
+
+                const statusBadge = user.banned 
+                    ? `<span class="badge banned">محظور</span>` 
+                    : `<span class="badge active">نشط</span>`;
+
+                const actionBtn = user.banned
+                    ? `<button class="btn-action btn-unban" onclick="toggleBan('${username}')">فك الحظر</button>`
+                    : `<button class="btn-action btn-ban" onclick="toggleBan('${username}')">حظر</button>`;
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${user.name}</td>
+                    <td style="color: var(--primary);">${username}</td>
+                    <td style="direction: ltr; text-align: right;">${user.phone || 'غير مسجل'}</td>
+                    <td style="font-family: monospace;">${user.password}</td>
+                    <td>${statusBadge}</td>
+                    <td>
+                        ${actionBtn}
+                        <button class="btn-action btn-delete" onclick="deleteUser('${username}')">حذف</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            }
+
+            document.getElementById('totalUsers').innerText = total;
+            document.getElementById('activeUsers').innerText = active;
+            document.getElementById('bannedUsers').innerText = banned;
+        }
+
+        function toggleBan(username) {
+            let users = JSON.parse(localStorage.getItem('corex_users')) || {};
+            if (users[username]) {
+                users[username].banned = !users[username].banned;
+                localStorage.setItem('corex_users', JSON.stringify(users));
+                
+                // إذا حظرناه وهو مسجل دخول حالياً، نطرده من الجلسة
+                const currentUser = JSON.parse(localStorage.getItem('corex_currentUser'));
+                if (currentUser && currentUser.username === username && users[username].banned) {
+                    localStorage.removeItem('corex_currentUser');
+                }
+                
+                loadUsers();
+            }
+        }
+
+        function deleteUser(username) {
+            if(confirm(`هل أنت متأكد من حذف المستخدم ${username} نهائياً؟`)) {
+                let users = JSON.parse(localStorage.getItem('corex_users')) || {};
+                delete users[username];
+                localStorage.setItem('corex_users', JSON.stringify(users));
+                
+                const currentUser = JSON.parse(localStorage.getItem('corex_currentUser'));
+                if (currentUser && currentUser.username === username) {
+                    localStorage.removeItem('corex_currentUser');
+                }
+                
+                loadUsers();
+            }
+        }
+
+        // تشغيل الدالة عند فتح الصفحة
+        window.onload = loadUsers;
+    </script>
+</body>
+</html>
